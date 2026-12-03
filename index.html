@@ -22,8 +22,7 @@
 --ink:light-dark(#16213a,#e8eefb);--soft:light-dark(#5a6680,#9aa8c4);--line:light-dark(#d6deeb,#2a3550);
 --blue:light-dark(#1f45b5,#8fb0ff);--blue-bg:light-dark(#e9efff,#1d2a4d);--heart:light-dark(#e0574f,#ff8a80);
 --ok:light-dark(#1d7a4c,#7fd6a6);--warn:light-dark(#b3261e,#ffb4ab)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark],:root[data-theme=black]{color-scheme:dark}
-:root[data-theme=black]{--bg:#000;--grid:#121212;--card:#0e0e0e;--line:#2a2a2a;--blue-bg:#16203a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -36,12 +35,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 2px 10px}
 .brand{line-height:1.2;flex:none}.brand b{display:block;white-space:nowrap;font-size:19px;font-weight:700;color:var(--ink)}.brand span{font-size:15px;color:var(--soft)}
 .tr{display:flex;align-items:center;gap:10px;min-width:0}
-.thb{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}.thb svg{width:22px;height:22px}
+.thb{margin-left:auto;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}.thb svg{width:22px;height:22px}
 .thopts{display:grid;gap:10px;margin:6px 0 14px}
 .thopt{display:flex;align-items:center;gap:14px;min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;font-weight:600;padding:0 16px;text-align:left}
 .thopt.on{border-color:var(--blue)}
 .thopt i{width:34px;height:34px;border-radius:50%;border:1px solid #8888;flex:none}
-.sync{font-size:13px;max-width:30vw;justify-content:flex-end;color:var(--soft);display:flex;align-items:center;gap:6px;text-align:right}
+.sync{font-size:13px;max-width:42%;justify-content:flex-end;color:var(--soft);display:flex;align-items:center;gap:6px;text-align:right}
 .sync i{width:9px;height:9px;border-radius:50%;background:var(--soft);flex:none}
 .sync.ok i{background:var(--ok)}.sync.off i{background:var(--warn)}
 .datebar{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px}
@@ -158,7 +157,7 @@ td.w{background:light-dark(#fff6e3,#2e2617)}td.b{background:light-dark(#fdecea,#
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><div class="brand"><b>Высотский Александр</b><span>Дневник здоровья</span></div><div class="tr"><div id="sync" class="sync"><i></i><span>Загружаю…</span></div><button id="thBtn" class="thb" type="button" aria-label="Оформление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button></div></div>
+  <div class="top"><div class="brand"><b>Высотский Александр</b><span>Дневник здоровья</span></div><div id="sync" class="sync"><i></i><span>Загружаю…</span></div></div>
 
   <section id="v-today">
     <div class="datebar">
@@ -168,6 +167,7 @@ td.w{background:light-dark(#fff6e3,#2e2617)}td.b{background:light-dark(#fdecea,#
     </div>
     <button id="toToday" class="todaybtn" hidden>Вернуться к сегодня</button>
     <div id="groups"></div>
+    <template id="thTpl"><button id="thBtn" class="thb" type="button" aria-label="Оформление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button></template>
     <p id="allDone" class="done-note" hidden>Всё за этот день записано ✓</p>
     <div class="fact"><div class="fh"><span id="ftag" class="ftag"></span><span id="fnum" class="fnum"></span></div><p id="ftxt" class="ftxt"></p>
       <div class="fb"><button id="fprev" class="btn ghost" type="button">‹ Назад</button><button id="fnext" class="btn ghost" type="button">Ещё ›</button></div></div>
@@ -226,7 +226,6 @@ td.w{background:light-dark(#fff6e3,#2e2617)}td.b{background:light-dark(#fdecea,#
   <div class="thopts">
    <button class="thopt" data-t="light" type="button"><i style="background:#f7f9fc"></i>Светлая</button>
    <button class="thopt" data-t="dark" type="button"><i style="background:#0f1522"></i>Тёмная</button>
-   <button class="thopt" data-t="black" type="button"><i style="background:#000"></i>Чёрная</button>
   </div><button id="thOk" class="btn primary" type="button">Готово</button></div></div>
 <div id="toast" class="toast">Записано ✓</div>
 
@@ -427,6 +426,7 @@ $('#fnext').onclick=()=>{fi=(fi+1)%FACTS.length;showFact()};
 $('#fprev').onclick=()=>{fi=(fi-1+FACTS.length)%FACTS.length;showFact()};
 showFact();
 
+function thButton(){const b=$('#thTpl').content.firstElementChild.cloneNode(true);b.removeAttribute('id');b.onclick=()=>$('#th').hidden=false;return b}
 // Экран «Записать»
 let cur=todayKey();
 function renderToday(){
@@ -436,7 +436,7 @@ function renderToday(){
  $('#next').disabled=cur>=tk;$('#toToday').hidden=cur===tk;
  const data=dayData(cur),box=$('#groups');box.textContent='';let full=true,g=null,rows=null;
  for(const f of F){
-  if(f.g!==g){g=f.g;const h=document.createElement('h3');h.innerHTML=IC[f.ic];h.append(g);rows=document.createElement('div');rows.className='rows';box.append(h,rows)}
+  if(f.g!==g){const first=g===null;g=f.g;const h=document.createElement('h3');h.innerHTML=IC[f.ic];h.append(g);if(first)h.append(thButton());rows=document.createElement('div');rows.className='rows';box.append(h,rows)}
   const b=document.createElement('button');b.className='row';b.type='button';
   const l=document.createElement('span');l.className='rl';const bt=document.createElement('b');bt.textContent=f.t;l.append(bt);
   if(f.s){const sm=document.createElement('small');sm.textContent=f.s;l.append(sm)}
@@ -591,11 +591,10 @@ $('#apiSave').onclick=async()=>{const u=$('#apiIn').value.trim(),err=$('#setErr'
  catch(e){err.textContent='Не получилось подключиться. Проверьте адрес и что доступ открыт для «Все».';err.hidden=false}
  finally{$('#apiSave').textContent='Подключить';$('#apiSave').disabled=false}};
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-const TC={light:'#f7f9fc',dark:'#0f1522',black:'#000000'};
+const TC={light:'#f7f9fc',dark:'#0f1522'};
 function setTheme(t){if(!TC[t])t='light';document.documentElement.dataset.theme=t;ls.set('hd_theme',t);$('#tc').setAttribute('content',TC[t]);
  document.querySelectorAll('.thopt').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
 setTheme(document.documentElement.dataset.theme);
-$('#thBtn').onclick=()=>$('#th').hidden=false;
 $('#thOk').onclick=()=>$('#th').hidden=true;
 $('#th').onclick=e=>{if(e.target.id==='th')$('#th').hidden=true};
 document.querySelectorAll('.thopt').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
