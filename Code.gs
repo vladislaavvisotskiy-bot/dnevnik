@@ -34,10 +34,13 @@ function json_(o) {
 
 function doGet() {
   const v = sheet_().getDataRange().getValues();
-  const days = {};
+  const days = {}, seen = {};
   for (let i = 1; i < v.length; i++) {
     const k = key_(v[i][0]);
     if (!k) continue;
+    const t = v[i][COLS.length - 1] instanceof Date ? v[i][COLS.length - 1].getTime() : 0;
+    if (seen[k] !== undefined && seen[k] > t) continue; // если дата повторяется — берём самую свежую строку
+    seen[k] = t;
     const d = {};
     KEYS.forEach((f, j) => { const x = v[i][j + 1]; if (x !== '' && x !== null && isFinite(Number(x))) d[f] = Number(x); });
     days[k] = d;
@@ -57,10 +60,13 @@ function doPost(e) {
       return typeof x === 'number' && isFinite(x) ? x : '';
     }), [new Date()]);
     const dates = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
-    let r = -1;
-    for (let i = 1; i < dates.length; i++) if (key_(dates[i][0]) === b.date) { r = i + 1; break; }
-    if (r < 0) sh.appendRow(row);
-    else sh.getRange(r, 1, 1, row.length).setValues([row]);
+    const found = [];
+    for (let i = 1; i < dates.length; i++) if (key_(dates[i][0]) === b.date) found.push(i + 1);
+    if (!found.length) sh.appendRow(row);
+    else {
+      sh.getRange(found[0], 1, 1, row.length).setValues([row]);
+      for (let j = found.length - 1; j > 0; j--) sh.deleteRow(found[j]); // убираем старые повторы
+    }
     if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).sort(1);
     return json_({ ok: true });
   } finally {
