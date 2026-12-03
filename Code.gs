@@ -16,9 +16,16 @@ function sheet_() {
     sh.appendRow(COLS);
     sh.getRange(1, 1, 1, COLS.length).setFontWeight('bold').setWrap(true);
     sh.setFrozenRows(1);
-    sh.appendRow(['2026-12-01', 58, 93, 67, '', 129, 68, '', '', 495, 97, new Date()]);
+    sh.appendRow(["'2026-12-01", 58, 93, 67, '', 129, 68, '', '', 495, 97, new Date()]);
   }
   return sh;
+}
+
+// Дата из таблицы в вид 2026-12-01, даже если Google превратил её в дату
+function key_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  const s = String(v).trim().replace(/^'/, '');
+  return DATE_RE.test(s) ? s : '';
 }
 
 function json_(o) {
@@ -29,8 +36,8 @@ function doGet() {
   const v = sheet_().getDataRange().getValues();
   const days = {};
   for (let i = 1; i < v.length; i++) {
-    const k = String(v[i][0]);
-    if (!DATE_RE.test(k)) continue;
+    const k = key_(v[i][0]);
+    if (!k) continue;
     const d = {};
     KEYS.forEach((f, j) => { const x = v[i][j + 1]; if (x !== '' && x !== null && isFinite(Number(x))) d[f] = Number(x); });
     days[k] = d;
@@ -45,13 +52,13 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     if (b.action !== 'save' || !DATE_RE.test(b.date)) return json_({ ok: false });
     const sh = sheet_();
-    const row = [b.date].concat(KEYS.map(f => {
+    const row = ["'" + b.date].concat(KEYS.map(f => {
       const x = b.day && b.day[f];
       return typeof x === 'number' && isFinite(x) ? x : '';
     }), [new Date()]);
-    const dates = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues();
+    const dates = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
     let r = -1;
-    for (let i = 1; i < dates.length; i++) if (dates[i][0] === b.date) { r = i + 1; break; }
+    for (let i = 1; i < dates.length; i++) if (key_(dates[i][0]) === b.date) { r = i + 1; break; }
     if (r < 0) sh.appendRow(row);
     else sh.getRange(r, 1, 1, row.length).setValues([row]);
     if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).sort(1);
