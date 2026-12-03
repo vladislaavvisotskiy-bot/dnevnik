@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Дневник здоровья</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1522" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: тёплый, спокойный, крупный — для дедушки, без медицинской тревожности
+   IDEA: его тетрадный листок в клетку, только аккуратный и в телефоне
+   PICTURE: сам дневник дня — крупные строки с цифрами, как ручкой на бумаге
+   COLOUR and TYPE: бумага в голубую клетку, чернильно-синий, мягкий коралл только для сердца; Golos Text
+   LAYOUT: одна колонка, внизу три большие вкладки */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f9fc,#0f1522);--grid:light-dark(#dde6f3,#1a2336);--card:light-dark(#ffffff,#172033);
+--ink:light-dark(#16213a,#e8eefb);--soft:light-dark(#5a6680,#9aa8c4);--line:light-dark(#d6deeb,#2a3550);
+--blue:light-dark(#1f45b5,#8fb0ff);--blue-bg:light-dark(#e9efff,#1d2a4d);--heart:light-dark(#e0574f,#ff8a80);
+--ok:light-dark(#1d7a4c,#7fd6a6);--warn:light-dark(#b3261e,#ffb4ab)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:19px/1.4 "Golos Text",system-ui,sans-serif;overflow-x:clip;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;
+padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 2px 10px}
+.brand{line-height:1.2;flex:none}.brand b{display:block;white-space:nowrap;font-size:19px;font-weight:700;color:var(--ink)}.brand span{font-size:15px;color:var(--soft)}
+.sync{font-size:13px;max-width:42%;justify-content:flex-end;color:var(--soft);display:flex;align-items:center;gap:6px;text-align:right}
+.sync i{width:9px;height:9px;border-radius:50%;background:var(--soft);flex:none}
+.sync.ok i{background:var(--ok)}.sync.off i{background:var(--warn)}
+.datebar{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px}
+.arrow{height:56px;border-radius:14px;border:0;background:var(--blue-bg);color:var(--blue);font-size:30px;line-height:1}
+.arrow:disabled{opacity:.3}
+.dbox{text-align:center}
+.dname{font-size:28px;font-weight:700;line-height:1.1}
+.dsub{font-size:16px;color:var(--soft)}
+.todaybtn{display:block;margin:10px auto 0;border:0;background:none;color:var(--blue);font-weight:600;font-size:17px;padding:6px 12px}
+h3{font-size:16px;font-weight:600;color:var(--soft);margin:22px 4px 8px;display:flex;align-items:center;gap:8px}
+h3 svg{width:20px;height:20px}
+.rows{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:78px;padding:12px 16px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.row:first-child{border-top:0}
+.row:active{background:var(--blue-bg)}
+.rl b{display:block;font-weight:600;font-size:20px}
+.rl small{display:block;color:var(--soft);font-size:15px}
+.rv{font-size:30px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rv u{text-decoration:none;font-size:16px;font-weight:500;color:var(--soft);margin-left:3px}
+.add{font-size:17px;font-weight:600;color:var(--blue);background:var(--blue-bg);border-radius:12px;padding:10px 14px;white-space:nowrap}
+.done-note{text-align:center;color:var(--ok);font-weight:600;margin:18px 0 0;font-size:18px}
+h2{font-size:30px;line-height:1.1;margin:6px 2px 4px}
+.lead{color:var(--soft);font-size:16px;margin:0 2px 14px}
+.months{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px}
+.months button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;font-size:17px;min-height:48px}
+.months button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.tw{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.fade{position:absolute;top:0;bottom:0;right:0;width:40px;pointer-events:none;transition:opacity .2s;z-index:3;background:linear-gradient(90deg,transparent,var(--card))}
+.bar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.nav{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:28px;line-height:1;transition:opacity .2s}
+.nav:disabled{opacity:.25;cursor:default}
+.nav.r.hint{animation:nudge 1.2s ease-in-out 3}
+.track{flex:1;height:8px;border-radius:99px;background:var(--line);position:relative;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;left:0;width:50%;border-radius:99px;background:var(--blue)}
+.tw.end .fade{opacity:0}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.nav.r.hint{animation:none}}
+.sc{text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative}
+.sc .q{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:15px;font-weight:700;display:grid;place-items:center}
+.sc small{padding-right:26px}
+.ex{position:fixed;inset:0;z-index:15;background:rgb(0 0 0/.45);display:flex;align-items:flex-end}
+.ex[hidden]{display:none}
+.exc{background:var(--bg);width:100%;max-width:560px;margin:0 auto;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto}
+.exc h2{font-size:26px;margin:0 0 6px}
+.exc .big{font-size:34px;font-weight:700;margin:0 0 10px}
+.exc p{margin:0 0 12px;font-size:18px}
+.exc .fine{color:var(--soft);font-size:16px}
+table{border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line);border-left:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:13px;font-weight:600;color:var(--soft);background:var(--card)}
+th.g{font-size:14px;color:var(--ink)}
+.dc{position:sticky;left:0;background:var(--card);border-left:0;font-weight:600;text-align:left;z-index:2;min-width:62px;vertical-align:middle;box-shadow:1px 0 0 var(--line)}
+tbody tr{cursor:pointer}
+tbody tr.today td{background:var(--blue-bg)}
+td.e{color:var(--line)}
+tbody tr.fut{cursor:default}tbody tr.fut td.dc{color:var(--soft);font-weight:500}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.sc small{display:block;color:var(--soft);font-size:14px}
+.sc b{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc em{display:block;font-style:normal;font-size:14px;color:var(--soft)}
+.btn{display:block;width:100%;border:0;border-radius:16px;min-height:60px;font-size:20px;font-weight:600}
+.primary{background:var(--blue);color:#fff}
+.ghost{background:var(--blue-bg);color:var(--blue)}
+.copy{margin-top:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs button{border:0;background:none;border-radius:14px;min-height:64px;font-size:16px;font-weight:600;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabs svg{width:26px;height:26px}
+.tabs button.on{color:var(--blue);background:var(--blue-bg)}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 30px}
+.sheet[hidden]{display:none}
+.sh{max-width:520px;margin:0 auto}
+.shg{color:var(--soft);font-size:17px;font-weight:600}
+.sh h2{font-size:34px;margin:2px 0 4px}
+.shh{color:var(--soft);font-size:17px;margin:0 0 18px}
+.ins{display:flex;align-items:flex-end;gap:10px;margin-bottom:12px}
+.fld{flex:1;display:flex;flex-direction:column;gap:6px}
+.fld span{font-size:16px;color:var(--soft);font-weight:500}
+.fld input{width:100%;height:84px;border-radius:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 44px "Golos Text",system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.fld input:focus{border-color:var(--blue);outline:none}
+.sep{font-size:40px;font-weight:700;color:var(--soft);padding-bottom:16px}
+.err{color:var(--warn);font-weight:600;font-size:17px;margin:4px 0 12px}
+.shrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.shrow .btn{min-height:54px;font-size:18px}
+.chip{display:inline-block;margin-top:4px;font-size:14px;font-weight:600;padding:2px 9px;border-radius:99px}
+.chip.ok{background:light-dark(#e3f4ea,#1c3a2a);color:var(--ok)}
+.chip.w{background:light-dark(#fff1d6,#3d3018);color:light-dark(#8a5a00,#ffd27a)}
+.chip.b{background:light-dark(#fde4e2,#4a1f1c);color:var(--warn)}
+.info{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;font-size:18px}
+.info h4{margin:0 0 6px;font-size:19px}
+.info p{margin:0 0 12px}
+.info ul{margin:0 0 12px;padding-left:20px}.info li{margin-bottom:4px}
+.info .now{font-weight:600}
+.info .fine{color:var(--soft);font-size:16px;margin:0}
+.urlin{height:60px!important;font:500 16px "Golos Text",system-ui,sans-serif!important;text-align:left!important;padding:0 14px}
+.setlink{display:block;margin:22px auto 6px;border:0;background:none;color:var(--soft);font-size:15px;text-decoration:underline;padding:10px}
+.fact{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ftag{font-size:15px;font-weight:700;color:var(--heart);background:light-dark(#fdeceb,#3a2020);border-radius:99px;padding:3px 12px}
+.fnum{font-size:14px;color:var(--soft)}
+.ftxt{font-size:20px;line-height:1.45;margin:0 0 14px;min-height:3em}
+.fb{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fb .btn{min-height:50px;font-size:18px}
+.sos{text-align:center;color:var(--soft);font-size:15px;margin:16px 0 4px}.sos a{color:var(--warn);font-weight:700}
+.help{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;font-size:17px}
+.help b{display:block;font-size:19px;margin-bottom:4px}
+.help a{display:inline-block;margin-top:10px;background:var(--warn);color:#fff;text-decoration:none;font-weight:700;font-size:20px;border-radius:14px;padding:12px 20px}
+td.w{background:light-dark(#fff6e3,#2e2617)}td.b{background:light-dark(#fdecea,#3a1d1b)}
+.toast{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ok);color:#fff;font-weight:600;padding:14px 24px;border-radius:16px;z-index:20;font-size:20px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:380px){.rv{font-size:26px}.dname{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand"><b>Высотский Александр</b><span>Дневник здоровья</span></div><div id="sync" class="sync"><i></i><span>Загружаю…</span></div></div>
+
+  <section id="v-today">
+    <div class="datebar">
+      <button id="prev" class="arrow" aria-label="Предыдущий день">‹</button>
+      <div class="dbox"><div id="dname" class="dname"></div><div id="dsub" class="dsub"></div></div>
+      <button id="next" class="arrow" aria-label="Следующий день">›</button>
+    </div>
+    <button id="toToday" class="todaybtn" hidden>Вернуться к сегодня</button>
+    <div id="groups"></div>
+    <p id="allDone" class="done-note" hidden>Всё за этот день записано ✓</p>
+    <div class="fact"><div class="fh"><span id="ftag" class="ftag"></span><span id="fnum" class="fnum"></span></div><p id="ftxt" class="ftxt"></p>
+      <div class="fb"><button id="fprev" class="btn ghost" type="button">‹ Назад</button><button id="fnext" class="btn ghost" type="button">Ещё ›</button></div></div>
+    <p class="sos">Если плохо: головокружение, слабость, боль в груди — скорая <a href="tel:103">103</a></p>
+  </section>
+
+  <section id="v-setup" hidden>
+    <h2>Подключение</h2>
+    <p class="lead">Это делается один раз. Вставьте адрес таблицы из инструкции — он заканчивается на /exec.</p>
+    <label class="fld"><span>Адрес таблицы</span><input id="apiIn" class="urlin" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></label>
+    <p id="setErr" class="err" hidden></p>
+    <button id="apiSave" class="btn primary" type="button" style="margin-top:14px">Подключить</button>
+    <button id="apiBack" class="btn ghost" type="button" style="margin-top:10px">Назад</button>
+  </section>
+
+  <section id="v-list" hidden>
+    <h2>Все записи</h2>
+    <p class="lead">Как на листочке. Жёлтым отмечены цифры вне обычных. Нажмите на день, чтобы исправить.</p>
+    <div id="m1" class="months"></div>
+    <div class="bar"><button class="nav l" type="button" aria-label="Листать влево">‹</button><div class="track"><i></i></div><button class="nav r" type="button" aria-label="Листать вправо">›</button></div><div class="tw"><div class="scroll"><table id="t1"></table></div><span class="fade r"></span></div>
+  </section>
+
+  <section id="v-doc" hidden>
+    <h2>Для врача</h2>
+    <p class="lead">Высотский Александр. Покажите этот экран на приёме.</p>
+    <div id="m2" class="months"></div>
+    <div id="sum" class="sum"></div>
+    <div class="bar"><button class="nav l" type="button" aria-label="Листать влево">‹</button><div class="track"><i></i></div><button class="nav r" type="button" aria-label="Листать вправо">›</button></div><div class="tw"><div class="scroll"><table id="t2"></table></div><span class="fade r"></span></div>
+    <button id="copy" class="btn ghost copy">Скопировать, чтобы отправить</button>
+    <button id="toSetup" class="setlink" type="button">Настройки подключения</button>
+  </section>
+</div>
+
+<nav class="tabs">
+  <button data-v="today" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Записать</button>
+  <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Все записи</button>
+  <button data-v="doc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a6 6 0 0 0 12 0V3"/><path d="M12 15v2a4 4 0 0 0 8 0v-1"/><circle cx="20" cy="14" r="2"/></svg>Для врача</button>
+</nav>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sh">
+    <div id="shg" class="shg"></div>
+    <h2 id="sht"></h2>
+    <p id="shh" class="shh"></p>
+    <form id="shf" novalidate>
+      <div id="ins" class="ins"></div>
+      <p id="err" class="err" hidden></p>
+      <button class="btn primary" type="submit">Сохранить</button>
+    </form>
+    <div class="shrow"><button id="cancel" class="btn ghost" type="button">Отмена</button><button id="clear" class="btn ghost" type="button">Стереть</button></div>
+    <div id="info" class="info"></div>
+  </div>
+</div>
+<div id="ex" class="ex" hidden><div class="exc" role="dialog" aria-modal="true"><h2 id="ext"></h2><p id="exv" class="big"></p><div id="exb"></div><button id="exok" class="btn primary" type="button">Понятно</button></div></div>
+<div id="toast" class="toast">Записано ✓</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const MON=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MONN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const WD=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pk=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const todayKey=()=>key(new Date());
+const addDays=(k,n)=>{const d=pk(k);d.setDate(d.getDate()+n);return key(d)};
+const NUM=['nMin','nMax','day','rest','amS','amD','pmS','pmD','slp','spo2'];
+
+const IC={
+ heart:'<svg viewBox="0 0 24 24" fill="currentColor" style="color:var(--heart)"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8.2 3.2 5 6.6 5c2 0 3.6 1.1 4.4 2.6h2C13.8 6.1 15.4 5 17.4 5 20.8 5 23 8.2 21.5 11.7 19.5 16.4 12 21 12 21z"/></svg>',
+ gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg>',
+ moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>'
+};
+// Поля дневника
+const F=[
+ {k:'night',g:'Пульс',ic:'heart',t:'Ночью',s:'с 21:00 до 9:00',h:'Самый низкий и самый высокий пульс за ночь — смотрите в браслете.',
+  inp:[{f:'nMin',l:'Самый низкий',a:20,b:250},{f:'nMax',l:'Самый высокий',a:20,b:250}],sep:'–',u:'уд/мин'},
+ {k:'day',g:'Пульс',ic:'heart',t:'Во сне',s:'средний за сон',h:'Средний пульс во сне — смотрите в браслете.',inp:[{f:'day',l:'Средний во сне',a:20,b:250}],u:'уд/мин'},
+ {k:'rest',g:'Пульс',ic:'heart',t:'В покое',s:'днём, без нагрузки',h:'Пульс в покое.',inp:[{f:'rest',l:'Пульс в покое',a:20,b:250}],u:'уд/мин'},
+ {k:'am',g:'Давление',ic:'gauge',t:'Утром',s:'',h:'Верхнее и нижнее давление утром.',inp:[{f:'amS',l:'Верхнее',a:60,b:260},{f:'amD',l:'Нижнее',a:30,b:160}],sep:'/',u:''},
+ {k:'pm',g:'Давление',ic:'gauge',t:'Вечером',s:'',h:'Верхнее и нижнее давление вечером.',inp:[{f:'pmS',l:'Верхнее',a:60,b:260},{f:'pmD',l:'Нижнее',a:30,b:160}],sep:'/',u:''},
+ {k:'slp',g:'Сон и кислород',ic:'moon',t:'Сон',s:'сколько спал',h:'Сколько спали за ночь.',inp:[{f:'sH',l:'Часов',a:0,b:16},{f:'sM',l:'Минут',a:0,b:59,opt:1}],u:''},
+ {k:'spo2',g:'Сон и кислород',ic:'moon',t:'Сатурация',s:'кислород в крови',h:'Сатурация (SpO₂) из браслета.',inp:[{f:'spo2',l:'Сатурация, %',a:70,b:100}],u:'%'}
+];
+const fmt=(k,d)=>{
+ switch(k){
+  case 'night':return d.nMin!=null&&d.nMax!=null?[d.nMin+'–'+d.nMax,'']:null;
+  case 'am':return d.amS!=null&&d.amD!=null?[d.amS+'/'+d.amD,'']:null;
+  case 'pm':return d.pmS!=null&&d.pmD!=null?[d.pmS+'/'+d.pmD,'']:null;
+  case 'slp':return d.slp!=null?[Math.floor(d.slp/60)+' ч '+pad(d.slp%60),'мин']:null;
+  case 'spo2':return d.spo2!=null?[String(d.spo2),'%']:null;
+  default:return d[k]!=null?[String(d[k]),'уд/мин']:null;
+ }
+};
+const bp=(s,d)=>s==null||d==null?null:(s>=180||d>=120)?['b','очень высокое — к врачу']:(s<90||d<60)?['w','пониженное']:(s>=140||d>=90)?['w','высокое']:(s>=130||d>=80)?['w','повышенное']:s>=120?['w','немного выше нормы']:['ok','в норме'];
+const ST={
+ night:d=>d.nMin==null?null:d.nMin<40?['w','ниже обычного']:d.nMax>100?['w','выше обычного']:['ok','в пределах обычного'],
+ day:d=>d.day==null?null:d.day<50?['w','ниже обычного']:d.day>85?['w','выше обычного']:['ok','в пределах обычного'],
+ rest:d=>d.rest==null?null:d.rest<60?['w','ниже обычного']:d.rest>100?['w','выше обычного']:['ok','в пределах обычного'],
+ am:d=>bp(d.amS,d.amD),pm:d=>bp(d.pmS,d.pmD),
+ slp:d=>d.slp==null?null:d.slp<360?['w','меньше обычного']:d.slp>600?['w','больше обычного']:['ok','в пределах обычного'],
+ spo2:d=>d.spo2==null?null:d.spo2<=88?['b','очень низкая — 103']:d.spo2<=92?['b','низкая — позвоните врачу']:d.spo2<95?['w','чуть ниже нормы']:['ok','в норме']
+};
+const URG='Сразу звоните 103, если пульс низкий и при этом кружится голова, слабость, трудно дышать, болит в груди или был обморок.';
+const INFO={
+ night:{w:'Браслет следит за пульсом всю ночь. Сюда записываем самый низкий и самый высокий пульс с 21:00 до 9:00.',n:['Во сне сердце бьётся реже, чем днём.','Ночью пульс у взрослых нередко опускается до 40–60 ударов в минуту — это бывает нормой.','Насторожиться: ниже 40 или выше 100.'],x:URG},
+ day:{w:'Средний пульс за всё время сна — браслет считает его сам.',n:['У пожилых людей во сне пульс обычно 50–85 ударов в минуту.','Ниже 50 или выше 85 — стоит показать врачу.'],x:URG},
+ rest:{w:'Пульс днём, когда человек спокойно сидит или лежит, без нагрузки.',n:['Обычно у взрослых 60–100 ударов в минуту.','Ниже 60 — медленный пульс, выше 100 — частый.'],x:URG},
+ am:{w:'Верхнее давление — когда сердце сжимается, нижнее — между ударами. Мерить лучше сидя, отдохнув 5 минут.',n:['Норма — ниже 120/80.','120–129 и нижнее ниже 80 — немного выше нормы.','130–139 или нижнее 80–89 — повышенное.','140/90 и выше — высокое.','Ниже 90/60 — пониженное.','180/120 и выше — сразу к врачу.'],x:'Срочно 103, если при высоком давлении сильно болит голова или грудь, онемела рука или лицо, трудно говорить.'},
+ slp:{w:'Сколько длился сон по браслету.',n:['Взрослым обычно советуют спать 7–8 часов.','Меньше 6 или больше 10 часов — отметим жёлтым.'],x:''},
+ spo2:{w:'Сатурация — сколько кислорода несёт кровь, в процентах.',n:['Обычно 95–100%.','92% и ниже — позвоните врачу.','88% и ниже — срочно звоните 103.'],x:''}
+};
+INFO.pm=INFO.am;
+const txt=(k,d)=>{const r=fmt(k,d);return r?r[0]+(r[1]==='мин'?' мин':r[1]==='%'?'%':''):'—'};
+
+// Хранилище: облако + копия на телефоне
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clean=o=>{const r={};if(!o||typeof o!=='object')return r;for(const f of NUM){const v=o[f];if(v!==undefined&&v!==null&&v!==''&&isFinite(Number(v)))r[f]=Math.round(Number(v))}if(isFinite(Number(o.u)))r.u=Number(o.u);return r};
+let local={};{const l=ls.get('hd_days')||{};for(const k in l)if(/^\d{4}-\d{2}-\d{2}$/.test(k))local[k]=clean(l[k])}
+let remote={};let pending=new Set(ls.get('hd_pending')||[]);
+const persist=()=>{ls.set('hd_days',local);ls.set('hd_pending',[...pending])};
+const dayData=k=>(pending.has(k)?local[k]:(remote[k]||local[k]))||{};
+const allKeys=()=>[...new Set([...Object.keys(remote),...Object.keys(local)])].sort();
+
+let api=ls.get('hd_api')||'',connected=false,busy=false;const chains={};
+const setSync=s=>{const el=$('#sync');el.className='sync'+(s==='ok'?' ok':s==='off'?' off':'');
+ el.querySelector('span').textContent=s==='ok'?'Сохранено':s==='off'?'Нет связи — записи на телефоне':s==='setup'?'Не подключено':'Загружаю…'};
+const tfetch=(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);return fetch(u,Object.assign({signal:c.signal,cache:'no-store',redirect:'follow'},o)).finally(()=>clearTimeout(t))};
+async function apiList(u){const r=await tfetch(u+(u.includes('?')?'&':'?')+'action=list');const j=await r.json();if(!j||!j.ok||typeof j.days!=='object')throw new Error('bad');return j.days}
+async function apiSave(k,o){const r=await tfetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',date:k,day:o})});const j=await r.json();if(!j||!j.ok)throw new Error('bad')}
+function push(k){if(!api)return;chains[k]=(chains[k]||Promise.resolve()).then(async()=>{const o=local[k];if(!o)return;
+ try{await apiSave(k,o);if(local[k]===o){pending.delete(k);persist()}setSync('ok')}catch(e){setSync('off')}})}
+function applyRemote(days){const r={};for(const k in days)if(/^\d{4}-\d{2}-\d{2}$/.test(k))r[k]=clean(days[k]);
+ remote=r;for(const k in r)if(!pending.has(k))local[k]=r[k];persist()}
+async function sync(){if(!api){setSync('setup');return}if(busy)return;busy=true;
+ try{applyRemote(await apiList(api));connected=true;setSync(pending.size?'load':'ok');pending.forEach(push);render()}catch(e){setSync('off')}finally{busy=false}}
+function saveDay(k,o){o.u=Date.now();local[k]=o;pending.add(k);persist();render();push(k)}
+function init(){if(!api){show('setup');setSync('setup');return}sync()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
+addEventListener('online',sync);
+
+// Интересное о сердце: каждый день новое, по кругу
+const FACTS=[
+['Факт','Сердце сокращается примерно 100 000 раз в сутки — и ни разу не берёт выходной.'],
+['Совет','Вставайте с кровати не спеша: сначала посидите минуту, потом поднимайтесь. Так голова меньше кружится.'],
+['Факт','За сутки сердце перекачивает около 7 000 литров крови — это целая цистерна.'],
+['Совет','Давление лучше мерить в одно и то же время: сидя, после 5 минут отдыха, рука на столе на уровне сердца.'],
+['Факт','Сердце взрослого человека размером примерно с кулак и весит около 300 граммов.'],
+['Совет','Носите браслет плотно, на палец выше косточки на запястье — так он точнее видит пульс.'],
+['Факт','У сердца есть свой «водитель ритма» — синусовый узел. Он сам подаёт сигнал на каждый удар.'],
+['Совет','Ночью браслет должен быть на руке — иначе он не запишет пульс во сне и сон. Заряжать его удобнее днём.'],
+['Факт','Если вытянуть все сосуды человека в одну линию, получится около 100 000 километров — больше двух оборотов вокруг Земли.'],
+['Совет','За 30 минут до измерения давления лучше не пить чай и кофе и не ходить быстро — иначе цифры будут выше обычного.'],
+['Факт','«Тук-тук», которое слышит врач, — это звук закрывающихся клапанов сердца.'],
+['Совет','Прогулки на свежем воздухе полезны сердцу. Хороший темп — когда можно спокойно разговаривать. Насколько долго гулять, лучше обсудить с врачом.'],
+['Факт','Во сне сердце бьётся реже — организм отдыхает, и сердцу нужно меньше работать.'],
+['Совет','Чем меньше соли, тем легче сосудам. Попробуйте не досаливать готовую еду.'],
+['Факт','Браслет меряет пульс светом: зелёный огонёк видит, как под кожей меняется кровоток с каждым ударом.'],
+['Совет','Овощи, фрукты, крупы и рыба — хорошая еда для сердца и сосудов.'],
+['Факт','Первый стетоскоп придумал французский врач Рене Лаэннек в 1816 году. Сначала это была просто свёрнутая трубкой бумага.'],
+['Совет','Ложитесь и вставайте примерно в одно и то же время — так сон становится крепче.'],
+['Факт','Первый вживлённый кардиостимулятор поставили в Швеции в 1958 году. Сегодня такие приборы носят миллионы людей.'],
+['Совет','Плотно ужинать лучше за 2–3 часа до сна — тогда ночью и сердцу, и желудку спокойнее.'],
+['Факт','Сердце синего кита весит около 180 килограммов — как небольшой мотоцикл.'],
+['Совет','Таблетки лучше принимать в одно и то же время. Если пропустили — не пейте сразу две, а уточните у врача, как быть.'],
+['Факт','У колибри сердце бьётся больше 1 000 раз в минуту.'],
+['Совет','Пульс в покое лучше смотреть после 5 минут спокойного сидения — после ходьбы или чая он выше.'],
+['Факт','За 75 лет жизни сердце делает больше 2,5 миллиардов ударов.'],
+['Совет','Берите этот дневник на приём: по записям за месяц врачу проще понять, как работает лечение.'],
+['Факт','Давление меряют в «миллиметрах ртутного столба», потому что первые приборы были с настоящим столбиком ртути.'],
+['Совет','В сильную жару и в мороз лучше не нагружать себя долго на улице — сердцу в такую погоду тяжелее.'],
+['Факт','Слово «пульс» пришло из латыни: pulsus значит «толчок».'],
+['Совет','Хорошее настроение и общение с близкими полезны сердцу: от волнения пульс и давление поднимаются.'],
+['Факт','Кровь в венах кажется синей только из-за того, как свет проходит через кожу. На самом деле кровь всегда красная.'],
+['Совет','Пейте воду понемногу в течение дня, если врач не говорил ограничивать жидкость.'],
+['Факт','Сатурацию браслет меряет красным и инфракрасным светом: кровь с кислородом и без него поглощает свет по-разному.'],
+['Совет','Если браслет показал необычную цифру, перемерьте спокойно через пару минут — одно случайное значение бывает ошибкой.'],
+['Факт','Сердце начинает биться очень рано — у малыша в утробе мамы уже в первые недели жизни.'],
+['Совет','Пара минут лёгкой зарядки утром — потянуться, покрутить плечами — помогает телу проснуться мягко.'],
+['Факт',"Сердце находится почти посередине груди и лишь немного смещено влево — а не целиком слева, как часто думают."],
+['Совет',"Посчитать пульс можно и без браслета: найдите его на запястье, считайте 30 секунд и умножьте на 2."],
+['Факт',"В сердце четыре камеры: два предсердия и два желудочка."],
+['Совет',"Давление лучше мерить всегда на одной и той же руке — так цифры легче сравнивать."],
+['Факт',"Правая половина сердца гонит кровь в лёгкие за кислородом, а левая — по всему телу."],
+['Совет',"Манжету тонометра надевайте на голую руку, а не поверх рукава — иначе цифры будут неточными."],
+['Факт',"Левый желудочек — самая сильная часть сердца: его стенка толще всех остальных."],
+['Совет',"Пока тонометр меряет давление, лучше не разговаривать и не скрещивать ноги."],
+['Факт',"В покое кровь обходит всё тело примерно за минуту."],
+['Совет',"Перед сном проветрите комнату — в прохладе спится крепче."],
+['Факт',"В теле взрослого человека около 5 литров крови."],
+['Совет',"За полчаса до сна отложите телефон: яркий экран мешает заснуть."],
+['Факт',"Сердце кормит само себя: у него есть свои сосуды — коронарные артерии."],
+['Совет',"Если хочется поспать днём, хватит 20–30 минут — тогда и ночью сон будет хорошим."],
+['Факт',"Коронарные артерии назвали от латинского corona — «венец»: они обхватывают сердце, как корона."],
+['Совет',"Утром побудьте немного на дневном свету — у окна или на улице. Это помогает телу понять, что день начался, и ночью лучше спится."],
+['Факт',"ЭКГ придумал голландский врач Виллем Эйнтховен. В 1924 году он получил за это Нобелевскую премию."],
+['Совет',"Для прогулок выбирайте удобную обувь с нескользкой подошвой, особенно зимой."],
+['Факт',"Первую пересадку сердца сделал хирург Кристиан Барнард в 1967 году в Кейптауне."],
+['Совет',"Если почувствовали слабость, сядьте и отдохните — не доделывайте дела через силу."],
+['Факт',"Способ мерить давление манжетой и стетоскопом придумал русский врач Николай Коротков в 1905 году. Звуки, которые слушает врач, до сих пор называют тонами Короткова."],
+['Совет',"Держите список своих лекарств в телефоне или кошельке — он пригодится любому врачу."],
+['Факт',"Тонометр с манжетой изобрёл итальянский врач Шипионе Рива-Роччи в 1896 году."],
+['Совет',"Прежде чем начать новое лекарство или добавку, даже витамины, спросите врача: некоторые из них влияют на пульс."],
+['Факт',"У новорождённого малыша сердце бьётся 120–160 раз в минуту — намного чаще, чем у взрослого."],
+['Совет',"Рыба пару раз в неделю — хорошая привычка для сердца."],
+['Факт',"У жирафа очень высокое давление: сердцу нужно поднять кровь по длинной шее до самой головы."],
+['Совет',"Вместо белого хлеба попробуйте цельнозерновой и каши — в них больше пользы."],
+['Факт',"У слона сердце бьётся медленно — около 30 раз в минуту."],
+['Совет',"Сладкую газировку лучше заменить водой или несладким чаем."],
+['Факт',"У мыши сердце бьётся 500–600 раз в минуту."],
+['Совет',"В колбасе, копчёностях и солениях много соли — их лучше есть пореже."],
+['Факт',"У осьминога три сердца."],
+['Совет',"Кроссворды, чтение, шахматы — хорошая тренировка для памяти."],
+['Факт',"Сигнал к каждому удару рождается в самом сердце, а не приходит из мозга."],
+['Совет',"Чтобы успокоиться, подышите медленно: вдох на 4 счёта, выдох на 6. Пара минут — и становится легче."],
+['Факт',"Значок ♥ совсем не похож на настоящее сердце — по форме оно больше напоминает грушу."],
+['Совет',"Поднимая что-то тяжёлое, не задерживайте дыхание — выдыхайте на усилии."],
+['Факт',"Самые тонкие сосуды, капилляры, такие узкие, что клетки крови проходят по ним по одной."],
+['Совет',"Если долго сидите, раз в час вставайте и проходитесь по комнате."],
+['Факт',"Каждый красный кровяной шарик живёт около 120 дней, а потом организм заменяет его новым."],
+['Совет',"Раз в день открывайте приложение браслета, чтобы он передал туда свои записи."],
+['Факт',"Костный мозг каждую секунду делает около 2 миллионов новых красных кровяных клеток."],
+['Совет',"Если браслет показал ноль или странную цифру, проверьте, плотно ли он сидит на руке."],
+['Факт',"Кислород по телу разносит гемоглобин. В нём есть железо — поэтому кровь красная."],
+['Совет',"Записывайте цифры в дневник примерно в одно и то же время — так их легче сравнивать."],
+['Факт',"На вдохе пульс немного ускоряется, а на выдохе замедляется. Это нормально."],
+['Совет',"Хобби и любимые дела снижают напряжение, а это хорошо и для давления."],
+['Факт',"Давление меняется в течение дня: ночью оно обычно ниже, а утром поднимается."],
+['Совет',"Если давление на двух руках немного разное, врачи советуют мерить на той руке, где оно выше."],
+['Факт',"Во сне организм восстанавливается: заживают ткани, отдыхают мышцы и мозг."],
+['Совет',"Если за пару дней вес резко вырос, скажите об этом врачу."],
+['Факт',"Мозг весит около 1,4 килограмма, но получает примерно пятую часть всей крови, которую качает сердце."],
+['Совет',"Горсть несолёных орехов — хороший перекус вместо печенья."],
+['Факт',"За сутки почки пропускают через себя около 180 литров жидкости — и очищают её."],
+['Совет',"Звонок старому другу — тоже забота о сердце: общение помогает меньше волноваться."],
+['Факт',"За сутки человек вдыхает больше 10 000 литров воздуха."],
+['Факт',"Слово «кардиология» происходит от греческого kardia — «сердце»."],
+['Факт',"Больше 2 000 лет назад древнегреческий врач Герофил считал пульс по водяным часам."],
+['Факт',"В 1628 году английский врач Уильям Гарвей доказал, что кровь движется по телу по кругу."],
+['Факт',"Прибор, который меряет кислород в крови прямо на пальце, придумал японский инженер Такуо Аояги в 1970-х годах."],
+['Факт',"В день человек делает примерно 20 000 вдохов."],
+['Факт',"Сердце начинает работать раньше, чем появляются почти все остальные органы ребёнка."],
+['Факт',"Когда мы радуемся или волнуемся, сердце бьётся чаще — недаром говорят «сердце ёкнуло»."]
+];
+const dayNo=()=>Math.floor((new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-new Date(2026,0,1))/864e5);
+let fi=((dayNo()%FACTS.length)+FACTS.length)%FACTS.length;const fStart=fi;
+function showFact(){const [t,x]=FACTS[fi];$('#ftag').textContent=fi===fStart?t+' дня':t;$('#ftxt').textContent=x;$('#fnum').textContent=(fi+1)+' из '+FACTS.length}
+$('#fnext').onclick=()=>{fi=(fi+1)%FACTS.length;showFact()};
+$('#fprev').onclick=()=>{fi=(fi-1+FACTS.length)%FACTS.length;showFact()};
+showFact();
+
+// Экран «Записать»
+let cur=todayKey();
+function renderToday(){
+ const d=pk(cur),tk=todayKey();
+ $('#dname').textContent=cur===tk?'Сегодня':cur===addDays(tk,-1)?'Вчера':WD[d.getDay()];
+ $('#dsub').textContent=(cur===tk||cur===addDays(tk,-1)?WD[d.getDay()].toLowerCase()+', ':'')+d.getDate()+' '+MON[d.getMonth()];
+ $('#next').disabled=cur>=tk;$('#toToday').hidden=cur===tk;
+ const data=dayData(cur),box=$('#groups');box.textContent='';let full=true,g=null,rows=null;
+ for(const f of F){
+  if(f.g!==g){g=f.g;const h=document.createElement('h3');h.innerHTML=IC[f.ic];h.append(g);rows=document.createElement('div');rows.className='rows';box.append(h,rows)}
+  const b=document.createElement('button');b.className='row';b.type='button';
+  const l=document.createElement('span');l.className='rl';const bt=document.createElement('b');bt.textContent=f.t;l.append(bt);
+  if(f.s){const sm=document.createElement('small');sm.textContent=f.s;l.append(sm)}
+  const st=ST[f.k](data);if(st){const c=document.createElement('span');c.className='chip '+st[0];c.textContent=st[1];l.append(c)}
+  const v=fmt(f.k,data),r=document.createElement('span');
+  if(v){r.className='rv';r.append(v[0]);if(v[1]){const u=document.createElement('u');u.textContent=v[1];r.append(u)}}
+  else{full=false;r.className='add';r.textContent='+ Записать'}
+  b.append(l,r);b.onclick=()=>openSheet(f);rows.append(b);
+ }
+ $('#allDone').hidden=!full;
+}
+
+// Окно ввода
+let curF=null;
+function openSheet(f){
+ curF=f;const d=dayData(cur);
+ $('#shg').textContent=f.g+' · '+(cur===todayKey()?'сегодня':pk(cur).getDate()+' '+MON[pk(cur).getMonth()]);
+ $('#sht').textContent=f.k==='slp'||f.k==='spo2'?f.t:f.g+' '+f.t.toLowerCase();
+ $('#shh').textContent=f.h;$('#err').hidden=true;
+ const ins=$('#ins');ins.textContent='';
+ f.inp.forEach((p,i)=>{
+  if(i&&f.sep){const s=document.createElement('div');s.className='sep';s.textContent=f.sep;ins.append(s)}
+  const lb=document.createElement('label');lb.className='fld';const sp=document.createElement('span');sp.textContent=p.l;
+  const inp=document.createElement('input');inp.id='in-'+p.f;inp.inputMode='numeric';inp.pattern='[0-9]*';inp.maxLength=3;inp.autocomplete='off';
+  let val=p.f==='sH'?(d.slp!=null?Math.floor(d.slp/60):''):p.f==='sM'?(d.slp!=null?d.slp%60:''):(d[p.f]??'');
+  inp.value=val;inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,3);$('#err').hidden=true};
+  lb.append(sp,inp);ins.append(lb);
+ });
+ $('#clear').hidden=!fmt(f.k,d);
+ $('#sheet').hidden=false;document.body.style.overflow='hidden';
+ renderInfo(f,d);
+ if(!fmt(f.k,d))setTimeout(()=>{const first=ins.querySelector('input');first&&first.focus()},60);
+}
+function renderInfo(f,d){
+ const b=$('#info'),I=INFO[f.k];b.textContent='';
+ const add=(tag,t,c)=>{const e=document.createElement(tag);e.textContent=t;if(c)e.className=c;b.append(e);return e};
+ const st=ST[f.k](d);if(st)add('p','Сейчас записано: '+txt(f.k,d)+' — '+st[1]+'.','now');
+ add('h4','Что это');add('p',I.w);add('h4','Какие цифры обычные');
+ const ul=add('ul','');for(const n of I.n){const li=document.createElement('li');li.textContent=n;ul.append(li)}
+ if(I.x)add('p',I.x);
+ add('p','Это общие цифры для взрослых. Какие цифры нормальны именно для вас, скажет лечащий врач.','fine');
+}
+function closeSheet(){$('#sheet').hidden=true;document.body.style.overflow='';curF=null}
+function showErr(m){const e=$('#err');e.textContent=m;e.hidden=false}
+$('#shf').addEventListener('submit',e=>{
+ e.preventDefault();const f=curF;if(!f)return;
+ const vals={};let empty=0;
+ for(const p of f.inp){const s=$('#in-'+p.f).value.trim();if(s===''){if(p.opt){vals[p.f]=0;continue}empty++;continue}
+  const n=Number(s);if(n<p.a||n>p.b){showErr('Проверьте цифру «'+p.l.toLowerCase()+'»: похоже на опечатку.');$('#in-'+p.f).focus();return}vals[p.f]=n}
+ if(empty===f.inp.filter(p=>!p.opt).length){showErr('Впишите цифры или нажмите «Отмена».');return}
+ if(empty){showErr(f.inp.length>1?'Заполните оба окошка.':'Впишите цифру.');return}
+ const o=Object.assign({},dayData(cur));
+ if(f.k==='slp'){o.slp=vals.sH*60+vals.sM}
+ else if(f.k==='night'&&vals.nMin>vals.nMax){o.nMin=vals.nMax;o.nMax=vals.nMin}
+ else if((f.k==='am'||f.k==='pm')&&vals[f.inp[1].f]>=vals[f.inp[0].f]){showErr('Верхнее давление обычно больше нижнего. Проверьте, не перепутаны ли окошки.');return}
+ else Object.assign(o,vals);
+ saveDay(cur,o);closeSheet();toast('Записано ✓');
+});
+$('#ins').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const all=[...$('#ins').querySelectorAll('input')],i=all.indexOf(e.target);if(i<all.length-1){e.preventDefault();all[i+1].focus()}}});
+$('#cancel').onclick=closeSheet;
+let clearArm=false;
+$('#clear').onclick=()=>{
+ if(!clearArm){clearArm=true;$('#clear').textContent='Точно стереть?';setTimeout(()=>{clearArm=false;$('#clear').textContent='Стереть'},3000);return}
+ clearArm=false;$('#clear').textContent='Стереть';
+ const o=Object.assign({},dayData(cur));const fs=curF.k==='slp'?['slp']:curF.inp.map(p=>p.f);fs.forEach(x=>delete o[x]);
+ saveDay(cur,o);closeSheet();toast('Стёрто');
+};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1600)}
+
+// Таблицы
+const months=()=>{const s=new Set(allKeys().map(k=>k.slice(0,7)));s.add(todayKey().slice(0,7));return [...s].sort().reverse()};
+let mon=todayKey().slice(0,7);
+const monthDays=(m,all)=>{const [y,mm]=m.split('-').map(Number),last=new Date(y,mm,0).getDate(),tk=todayKey(),out=[];
+ for(let i=1;i<=last;i++){const k=m+'-'+pad(i);if(k>tk&&!all)break;out.push(k)}return out};
+function renderMonths(el){el.textContent='';for(const m of months()){const b=document.createElement('button');const [y,mm]=m.split('-').map(Number);
+ b.textContent=MONN[mm-1]+(y!==new Date().getFullYear()?' '+y:'');b.className=m===mon?'on':'';b.onclick=()=>{mon=m;render()};el.append(b)}}
+const COLS=[['night','ночью'],['day','за день'],['rest','в покое'],['am','утром'],['pm','вечером'],['slp',''],['spo2','']];
+function renderTable(t,clickable){
+ t.innerHTML='<thead><tr><th rowspan="2" class="dc">Дата</th><th class="g" colspan="3">Пульс</th><th class="g" colspan="2">Давление</th><th class="g" rowspan="2">Сон</th><th class="g" rowspan="2">Сатур.</th></tr><tr><th>ночью</th><th>во сне ср.</th><th>в покое</th><th>утром</th><th>вечером</th></tr></thead>';
+ const tb=document.createElement('tbody'),tk=todayKey();
+ for(const k of monthDays(mon,true)){const d=dayData(k),tr=document.createElement('tr');if(k===tk)tr.className='today';if(k>tk)tr.className='fut';
+  const td0=document.createElement('td');td0.className='dc';td0.textContent=pk(k).getDate()+'.'+pad(pk(k).getMonth()+1);tr.append(td0);
+  for(const [c] of COLS){const td=document.createElement('td');const v=txt(c,d);td.textContent=v;const st=ST[c](d);td.className=v==='—'?'e':st&&st[0]!=='ok'?st[0]:'';tr.append(td)}
+  if(clickable&&k<=tk)tr.onclick=()=>{cur=k;show('today')};tb.append(tr)}
+ t.append(tb);
+}
+function renderSummary(){
+ const ds=monthDays(mon).map(dayData),box=$('#sum');box.textContent='';
+ const vals=f=>ds.map(d=>d[f]).filter(v=>v!=null);
+ const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+ const nm=vals('nMin'),nx=vals('nMax'),dy=vals('day'),as=vals('amS'),ad=vals('amD'),sl=vals('slp'),sp=vals('spo2');
+ const cnt=a=>a.length?'по '+a.length+' дн.':'';
+ const cards=[
+  ['Пульс ночью, мин–макс',nm.length?Math.min(...nm)+'–'+Math.max(...nx):'—','за месяц',
+   ['Самый низкий и самый высокий пульс за все ночи месяца, с 21:00 до 9:00. Берётся из строк «ночью».','Показывает врачу, насколько сильно опускается и поднимается пульс ночью.','Ночью у взрослых пульс нередко опускается до 40–60 — это бывает нормой. Насторожиться: ниже 40 или выше 100.']],
+  ['Пульс во сне, средний',avg(dy)??'—',cnt(dy),
+   ['Среднее из всех записей «во сне ср.» за месяц. Считается только по заполненным дням.','У пожилых людей во сне пульс обычно 50–85 ударов в минуту.']],
+  ['Давление утром, среднее',as.length?avg(as)+'/'+avg(ad):'—',cnt(as),
+   ['Среднее утреннее давление за месяц: отдельно верхнее и отдельно нижнее.','Одно высокое или низкое значение мало что говорит — врачу важнее, каким давление бывает обычно.','Норма — ниже 120/80. 130/80 и выше — повышенное. 140/90 и выше — высокое.']],
+  ['Сон, в среднем',sl.length?Math.floor(avg(sl)/60)+' ч '+pad(avg(sl)%60)+' мин':'—',cnt(sl),
+   ['Сколько в среднем длился сон за месяц, по записям из браслета.','Взрослым обычно советуют спать 7–8 часов.']],
+  ['Сатурация, самая низкая',sp.length?Math.min(...sp)+'%':'—',cnt(sp),
+   ['Самая низкая сатурация за месяц — сколько кислорода несёт кровь.','Обычно 95–100%. 92% и ниже — повод позвонить врачу.']],
+  ['Дней с записями',String(ds.filter(d=>NUM.some(f=>d[f]!=null)).length),'',
+   ['Сколько дней в этом месяце заполнено хотя бы одной цифрой.','Чем больше дней записано, тем точнее картина для врача.']]
+ ];
+ for(const [l,v,e,info] of cards){const c=document.createElement('button');c.type='button';c.className='sc';const q=document.createElement('span');q.className='q';q.textContent='?';
+  const s=document.createElement('small');s.textContent=l;const b=document.createElement('b');b.textContent=v;c.append(q,s,b);if(e){const em=document.createElement('em');em.textContent=e;c.append(em)}
+  c.onclick=()=>openEx(l,v,info);box.append(c)}
+}
+function openEx(t,v,info){$('#ext').textContent=t;$('#exv').textContent=v;const b=$('#exb');b.textContent='';
+ for(const x of info){const p=document.createElement('p');p.textContent=x;b.append(p)}
+ const f=document.createElement('p');f.className='fine';f.textContent='Это общие цифры для взрослых. Нормы именно для вас уточнит лечащий врач.';b.append(f);
+ $('#ex').hidden=false}
+$('#exok').onclick=()=>$('#ex').hidden=true;
+$('#ex').onclick=e=>{if(e.target.id==='ex')$('#ex').hidden=true};
+$('#copy').onclick=async()=>{
+ const [y,mm]=mon.split('-').map(Number);let s='Высотский Александр. Дневник здоровья — '+MONN[mm-1]+' '+y+'\n(пульс ночью 21:00–9:00 · средний во сне · в покое | давление утро · вечер | сон | сатурация)\n\n';
+ for(const k of monthDays(mon)){const d=dayData(k);if(!NUM.some(f=>d[f]!=null))continue;
+  s+=pk(k).getDate()+'.'+pad(mm)+': пульс '+txt('night',d)+' · '+txt('day',d)+' · '+txt('rest',d)+' | давл. '+txt('am',d)+' · '+txt('pm',d)+' | сон '+txt('slp',d)+' | сат. '+txt('spo2',d)+'\n'}
+ try{await navigator.clipboard.writeText(s);toast('Скопировано ✓')}catch(e){toast('Не получилось скопировать')}
+};
+
+// Навигация
+let view='today';
+function show(v){view=v;for(const x of ['today','list','doc','setup'])$('#v-'+x).hidden=x!==v;$('.tabs').hidden=v==='setup';if(v==='setup'){$('#apiIn').value=api;$('#setErr').hidden=true;$('#apiBack').hidden=!api}
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);render()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='today')cur=todayKey();show(b.dataset.v)});
+$('#prev').onclick=()=>{cur=addDays(cur,-1);render()};
+$('#next').onclick=()=>{if(cur<todayKey()){cur=addDays(cur,1);render()}};
+$('#toToday').onclick=()=>{cur=todayKey();render()};
+function render(){
+ if(view==='today')renderToday();
+ if(view==='list'){renderMonths($('#m1'));renderTable($('#t1'),true);updTw()}
+ if(view==='doc'){renderMonths($('#m2'));renderSummary();renderTable($('#t2'),false);updTw()}
+}
+document.querySelectorAll('.tw').forEach(w=>{const s=w.querySelector('.scroll'),bar=w.previousElementSibling,th=bar.querySelector('.track i'),L=bar.querySelector('.nav.l'),R=bar.querySelector('.nav.r');
+ const upd=()=>{const max=s.scrollWidth-s.clientWidth,fits=max<=4;bar.hidden=fits;
+  const end=s.scrollLeft>=max-4;w.classList.toggle('end',end||fits);L.disabled=s.scrollLeft<=4;R.disabled=end;
+  if(s.scrollWidth){th.style.width=(s.clientWidth/s.scrollWidth*100)+'%';th.style.left=(s.scrollLeft/s.scrollWidth*100)+'%'}};
+ s.addEventListener('scroll',upd,{passive:true});new ResizeObserver(upd).observe(s);
+ R.onclick=()=>{R.classList.remove('hint');s.scrollBy({left:s.clientWidth*.7,behavior:'smooth'})};
+ L.onclick=()=>s.scrollBy({left:-s.clientWidth*.7,behavior:'smooth'});
+ w._upd=()=>{upd();if(s.scrollLeft<=4){R.classList.remove('hint');void R.offsetWidth;R.classList.add('hint')}}});
+const updTw=()=>document.querySelectorAll('.tw').forEach(w=>w._upd&&w._upd());
+$('#toSetup').onclick=()=>show('setup');
+$('#apiBack').onclick=()=>show('today');
+$('#apiSave').onclick=async()=>{const u=$('#apiIn').value.trim(),err=$('#setErr');err.hidden=true;
+ if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){err.textContent='Адрес должен начинаться с https://script.google.com';err.hidden=false;return}
+ $('#apiSave').textContent='Проверяю…';$('#apiSave').disabled=true;
+ try{const days=await apiList(u);api=u;ls.set('hd_api',u);applyRemote(days);connected=true;setSync('ok');pending.forEach(push);cur=todayKey();show('today');toast('Подключено ✓')}
+ catch(e){err.textContent='Не получилось подключиться. Проверьте адрес и что доступ открыт для «Все».';err.hidden=false}
+ finally{$('#apiSave').textContent='Подключить';$('#apiSave').disabled=false}};
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+render();init();
+}
+</script>
+</body>
+</html>

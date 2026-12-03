@@ -1,0 +1,62 @@
+// Дневник здоровья — хранилище записей в этой таблице.
+// Вставьте этот код целиком в Расширения → Apps Script и разверните как веб-приложение.
+const SHEET = 'Дневник';
+const COLS = ['Дата', 'Пульс ночью — мин', 'Пульс ночью — макс', 'Пульс во сне, средний', 'Пульс в покое',
+  'Давление утром — верхнее', 'Давление утром — нижнее', 'Давление вечером — верхнее', 'Давление вечером — нижнее',
+  'Сон, минут', 'Сатурация, %', 'Обновлено'];
+const KEYS = ['nMin', 'nMax', 'day', 'rest', 'amS', 'amD', 'pmS', 'pmD', 'slp', 'spo2'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.appendRow(COLS);
+    sh.getRange(1, 1, 1, COLS.length).setFontWeight('bold').setWrap(true);
+    sh.setFrozenRows(1);
+    sh.appendRow(['2026-12-01', 58, 93, 67, '', 129, 68, '', '', 495, 97, new Date()]);
+  }
+  return sh;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  const v = sheet_().getDataRange().getValues();
+  const days = {};
+  for (let i = 1; i < v.length; i++) {
+    const k = String(v[i][0]);
+    if (!DATE_RE.test(k)) continue;
+    const d = {};
+    KEYS.forEach((f, j) => { const x = v[i][j + 1]; if (x !== '' && x !== null && isFinite(Number(x))) d[f] = Number(x); });
+    days[k] = d;
+  }
+  return json_({ ok: true, days: days });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const b = JSON.parse(e.postData.contents);
+    if (b.action !== 'save' || !DATE_RE.test(b.date)) return json_({ ok: false });
+    const sh = sheet_();
+    const row = [b.date].concat(KEYS.map(f => {
+      const x = b.day && b.day[f];
+      return typeof x === 'number' && isFinite(x) ? x : '';
+    }), [new Date()]);
+    const dates = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues();
+    let r = -1;
+    for (let i = 1; i < dates.length; i++) if (dates[i][0] === b.date) { r = i + 1; break; }
+    if (r < 0) sh.appendRow(row);
+    else sh.getRange(r, 1, 1, row.length).setValues([row]);
+    if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).sort(1);
+    return json_({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
+}
