@@ -426,7 +426,20 @@ $('#fnext').onclick=()=>{fi=(fi+1)%FACTS.length;showFact()};
 $('#fprev').onclick=()=>{fi=(fi-1+FACTS.length)%FACTS.length;showFact()};
 showFact();
 
-function thButton(){const b=$('#thTpl').content.firstElementChild.cloneNode(true);b.removeAttribute('id');b.onclick=()=>$('#th').hidden=false;return b}
+// Кнопка «Назад» телефона: закрывает окно или возвращает на «Записать», а не выходит
+let layers=0,backCur=null;
+function pushLayer(){layers++;try{history.pushState({hd:layers},'')}catch(e){}}
+function closeTop(){
+ if(!$('#sheet').hidden){closeSheet();return}
+ if(!$('#ex').hidden){$('#ex').hidden=true;return}
+ if(!$('#th').hidden){$('#th').hidden=true;return}
+ if(view==='list'||view==='doc'||(view==='setup'&&api)){cur=backCur||todayKey();backCur=null;show('today')}
+}
+function back(){if(layers>0)history.back();else closeTop()}
+addEventListener('popstate',()=>{layers=Math.max(0,layers-1);closeTop()});
+function go(v){if(v==='today'){if(view!=='today'){back();if(layers===0){cur=todayKey()}}else cur=todayKey();render();return}
+ if(view==='today')pushLayer();show(v)}
+function thButton(){const b=$('#thTpl').content.firstElementChild.cloneNode(true);b.removeAttribute('id');b.onclick=()=>{$('#th').hidden=false;pushLayer()};return b}
 // Экран «Записать»
 let cur=todayKey();
 function renderToday(){
@@ -466,7 +479,7 @@ function openSheet(f){
   lb.append(sp,inp);ins.append(lb);
  });
  $('#clear').hidden=!fmt(f.k,d);
- $('#sheet').hidden=false;document.body.style.overflow='hidden';
+ $('#sheet').hidden=false;document.body.style.overflow='hidden';pushLayer();
  renderInfo(f,d);
  if(!fmt(f.k,d))setTimeout(()=>{const first=ins.querySelector('input');first&&first.focus()},60);
 }
@@ -493,16 +506,16 @@ $('#shf').addEventListener('submit',e=>{
  else if(f.k==='night'&&vals.nMin>vals.nMax){o.nMin=vals.nMax;o.nMax=vals.nMin}
  else if((f.k==='am'||f.k==='pm')&&vals[f.inp[1].f]>=vals[f.inp[0].f]){showErr('Верхнее давление обычно больше нижнего. Проверьте, не перепутаны ли окошки.');return}
  else Object.assign(o,vals);
- saveDay(cur,o);closeSheet();toast('Записано ✓');
+ saveDay(cur,o);back();toast('Записано ✓');
 });
 $('#ins').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const all=[...$('#ins').querySelectorAll('input')],i=all.indexOf(e.target);if(i<all.length-1){e.preventDefault();all[i+1].focus()}}});
-$('#cancel').onclick=closeSheet;
+$('#cancel').onclick=back;
 let clearArm=false;
 $('#clear').onclick=()=>{
  if(!clearArm){clearArm=true;$('#clear').textContent='Точно стереть?';setTimeout(()=>{clearArm=false;$('#clear').textContent='Стереть'},3000);return}
  clearArm=false;$('#clear').textContent='Стереть';
  const o=Object.assign({},dayData(cur));const fs=curF.k==='slp'?['slp']:curF.inp.map(p=>p.f);fs.forEach(x=>delete o[x]);
- saveDay(cur,o);closeSheet();toast('Стёрто');
+ saveDay(cur,o);back();toast('Стёрто');
 };
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1600)}
 
@@ -520,7 +533,7 @@ function renderTable(t,clickable){
  for(const k of monthDays(mon,true)){const d=dayData(k),tr=document.createElement('tr');if(k===tk)tr.className='today';if(k>tk)tr.className='fut';
   const td0=document.createElement('td');td0.className='dc';td0.textContent=pk(k).getDate()+'.'+pad(pk(k).getMonth()+1);tr.append(td0);
   for(const [c] of COLS){const td=document.createElement('td');const v=txt(c,d);td.textContent=v;const st=ST[c](d);td.className=v==='—'?'e':st&&st[0]!=='ok'?st[0]:'';tr.append(td)}
-  if(clickable&&k<=tk)tr.onclick=()=>{cur=k;show('today')};tb.append(tr)}
+  if(clickable&&k<=tk)tr.onclick=()=>{backCur=k;back()};tb.append(tr)}
  t.append(tb);
 }
 function renderSummary(){
@@ -550,9 +563,9 @@ function renderSummary(){
 function openEx(t,v,info){$('#ext').textContent=t;$('#exv').textContent=v;const b=$('#exb');b.textContent='';
  for(const x of info){const p=document.createElement('p');p.textContent=x;b.append(p)}
  const f=document.createElement('p');f.className='fine';f.textContent='Это общие цифры для взрослых. Нормы именно для вас уточнит лечащий врач.';b.append(f);
- $('#ex').hidden=false}
-$('#exok').onclick=()=>$('#ex').hidden=true;
-$('#ex').onclick=e=>{if(e.target.id==='ex')$('#ex').hidden=true};
+ $('#ex').hidden=false;pushLayer()}
+$('#exok').onclick=back;
+$('#ex').onclick=e=>{if(e.target.id==='ex')back()};
 $('#copy').onclick=async()=>{
  const [y,mm]=mon.split('-').map(Number);let s='Высотский Александр. Дневник здоровья — '+MONN[mm-1]+' '+y+'\n(пульс ночью 21:00–9:00 · средний во сне · в покое | давление утро · вечер | сон | сатурация)\n\n';
  for(const k of monthDays(mon)){const d=dayData(k);if(!NUM.some(f=>d[f]!=null))continue;
@@ -564,7 +577,7 @@ $('#copy').onclick=async()=>{
 let view='today';
 function show(v){view=v;for(const x of ['today','list','doc','setup'])$('#v-'+x).hidden=x!==v;$('.tabs').hidden=v==='setup';if(v==='setup'){$('#apiIn').value=api;$('#setErr').hidden=true;$('#apiBack').hidden=!api}
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);render()}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='today')cur=todayKey();show(b.dataset.v)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('#prev').onclick=()=>{cur=addDays(cur,-1);render()};
 $('#next').onclick=()=>{if(cur<todayKey()){cur=addDays(cur,1);render()}};
 $('#toToday').onclick=()=>{cur=todayKey();render()};
@@ -583,7 +596,7 @@ document.querySelectorAll('.tw').forEach(w=>{const s=w.querySelector('.scroll'),
  w._upd=()=>{upd();if(s.scrollLeft<=4){R.classList.remove('hint');void R.offsetWidth;R.classList.add('hint')}}});
 const updTw=()=>document.querySelectorAll('.tw').forEach(w=>w._upd&&w._upd());
 $('#toSetup').onclick=()=>show('setup');
-$('#apiBack').onclick=()=>show('today');
+$('#apiBack').onclick=back;
 $('#apiSave').onclick=async()=>{const u=$('#apiIn').value.trim(),err=$('#setErr');err.hidden=true;
  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){err.textContent='Адрес должен начинаться с https://script.google.com';err.hidden=false;return}
  $('#apiSave').textContent='Проверяю…';$('#apiSave').disabled=true;
@@ -595,8 +608,8 @@ const TC={light:'#f7f9fc',dark:'#0f1522'};
 function setTheme(t){if(!TC[t])t='light';document.documentElement.dataset.theme=t;ls.set('hd_theme',t);$('#tc').setAttribute('content',TC[t]);
  document.querySelectorAll('.thopt').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
 setTheme(document.documentElement.dataset.theme);
-$('#thOk').onclick=()=>$('#th').hidden=true;
-$('#th').onclick=e=>{if(e.target.id==='th')$('#th').hidden=true};
+$('#thOk').onclick=back;
+$('#th').onclick=e=>{if(e.target.id==='th')back()};
 document.querySelectorAll('.thopt').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 render();init();
 }
