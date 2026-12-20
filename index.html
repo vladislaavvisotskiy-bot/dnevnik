@@ -306,11 +306,15 @@ async function apiList(u){const r=await tfetch(u+(u.includes('?')?'&':'?')+'acti
 async function apiSave(k,o){const r=await tfetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',date:k,day:o})});const j=await r.json();if(!j||!j.ok)throw new Error('bad')}
 function push(k){if(!api)return;chains[k]=(chains[k]||Promise.resolve()).then(async()=>{const o=local[k];if(!o)return;
  try{await apiSave(k,o);if(local[k]===o){pending.delete(k);persist()}setSync('ok')}catch(e){setSync('off')}})}
-function applyRemote(days){const r={};for(const k in days)if(/^\d{4}-\d{2}-\d{2}$/.test(k))r[k]=clean(days[k]);
- remote=r;for(const k in r)if(!pending.has(k))local[k]=r[k];persist()}
+// editSeq: номер последней правки. Ответ таблицы, запрошенный ДО правки, не должен её затирать
+let editSeq=0;const editAt={};
+function applyRemote(days,seq0,pend0){if(seq0===undefined)seq0=editSeq;pend0=pend0||new Set();const keep=k=>editAt[k]>seq0||pend0.has(k)||pending.has(k);const r={};for(const k in days)if(/^\d{4}-\d{2}-\d{2}$/.test(k))r[k]=clean(days[k]);
+ for(const k in local)if(keep(k))r[k]=local[k];
+ remote=r;for(const k in r)if(!keep(k))local[k]=r[k];persist()}
 async function sync(){if(!api){setSync('setup');return}if(busy)return;busy=true;
- try{applyRemote(await apiList(api));connected=true;setSync(pending.size?'load':'ok');pending.forEach(push);render()}catch(e){setSync('off')}finally{busy=false}}
-function saveDay(k,o){o.u=Date.now();local[k]=o;pending.add(k);persist();render();push(k)}
+ const seq0=editSeq,pend0=new Set(pending);
+ try{applyRemote(await apiList(api),seq0,pend0);connected=true;setSync(pending.size?'load':'ok');pending.forEach(push);render()}catch(e){setSync('off')}finally{busy=false}}
+function saveDay(k,o){editAt[k]=++editSeq;o.u=Date.now();local[k]=o;pending.add(k);persist();render();push(k)}
 function init(){if(!api){show('setup');setSync('setup');return}sync()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
