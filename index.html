@@ -293,32 +293,53 @@ const txt=(k,d)=>{const r=fmt(k,d);return r?r[0]+(r[1]==='мин'?' мин':r[1]
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const clean=o=>{const r={};if(!o||typeof o!=='object')return r;for(const f of NUM){const v=o[f];if(v!==undefined&&v!==null&&v!==''&&isFinite(Number(v)))r[f]=Math.round(Number(v))}if(isFinite(Number(o.u)))r.u=Number(o.u);return r};
 let local={};{const l=ls.get('hd_days')||{};for(const k in l)if(/^\d{4}-\d{2}-\d{2}$/.test(k))local[k]=clean(l[k])}
-let remote={};let pending=new Set(ls.get('hd_pending')||[]);
-const persist=()=>{ls.set('hd_days',local);ls.set('hd_pending',[...pending])};
-const dayData=k=>local[k]||remote[k]||{}; // своя копия всегда свежее: из таблицы она обновляется при каждой загрузке
+// ===== Хранение и синхронизация =====
+// local — своя копия в телефоне (главная), remote — что последний раз пришло из таблицы.
+// pend[k] — поля дня k, изменённые и ещё НЕ подтверждённые таблицей (переживает закрытие приложения).
+let remote={};
+let pend={};{const p=ls.get('hd_pend');if(p&&typeof p==='object')for(const k in p)if(Array.isArray(p[k]))pend[k]=p[k].filter(f=>NUM.includes(f));
+ const old=ls.get('hd_pending');if(Array.isArray(old))for(const k of old)if(!pend[k]){const d=(ls.get('hd_days')||{})[k]||{};pend[k]=NUM.filter(f=>d[f]!=null)}}
+const pendingKeys=()=>Object.keys(pend);
+const persist=()=>{ls.set('hd_days',local);ls.set('hd_pend',pend);try{localStorage.removeItem('hd_pending')}catch(e){}};
+const dayData=k=>local[k]||remote[k]||{};
 const allKeys=()=>[...new Set([...Object.keys(remote),...Object.keys(local)])].sort();
 
 let api=ls.get('hd_api')||'',connected=false,busy=false;const chains={};
 const setSync=s=>{const el=$('#sync');el.className='sync'+(s==='ok'?' ok':s==='off'?' off':'');
- el.querySelector('span').textContent=s==='ok'?'Сохранено':s==='off'?'Нет сети':s==='setup'?'Не подключено':'Загружаю…'};
-const tfetch=(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);return fetch(u,Object.assign({signal:c.signal,cache:'no-store',redirect:'follow'},o)).finally(()=>clearTimeout(t))};
+ el.querySelector('span').textContent=s==='ok'?'Сохранено':s==='off'?'Нет сети — отправлю позже':s==='saving'?'Сохраняю…':s==='setup'?'Не подключено':'Загружаю…'};
+const status=()=>setSync(!api?'setup':pendingKeys().length?(navigator.onLine===false?'off':'saving'):connected?'ok':'load');
+const tfetch=(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);return fetch(u,Object.assign({signal:c.signal,cache:'no-store',redirect:'follow'},o)).finally(()=>clearTimeout(t))};
 async function apiList(u){const r=await tfetch(u+(u.includes('?')?'&':'?')+'action=list');const j=await r.json();if(!j||!j.ok||typeof j.days!=='object')throw new Error('bad');return j.days}
-async function apiSave(k,o){const r=await tfetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',date:k,day:o})});const j=await r.json();if(!j||!j.ok)throw new Error('bad')}
-function push(k){if(!api)return;chains[k]=(chains[k]||Promise.resolve()).then(async()=>{const o=local[k];if(!o)return;
- try{await apiSave(k,o);remote[k]=o;if(local[k]===o){pending.delete(k);persist()}setSync('ok')}catch(e){setSync('off')}})}
+// Отправляем весь день и список изменённых полей: таблица меняет только их, чужие записи с другого телефона не трогает
+async function apiSave(k,o,fields){const r=await tfetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',date:k,day:o,fields})});const j=await r.json();if(!j||!j.ok)throw new Error('bad')}
+let retryT=null;function retrySoon(){if(retryT)return;retryT=setTimeout(()=>{retryT=null;pendingKeys().forEach(push)},15000)}
+function push(k){if(!api)return;chains[k]=(chains[k]||Promise.resolve()).then(async()=>{
+ const fields=pend[k];if(!fields||!fields.length){delete pend[k];persist();return}
+ const o=Object.assign({},local[k]||{}),sent=fields.slice(),seqSent=editAt[k]||0;
+ status();
+ try{await apiSave(k,o,sent);connected=true;
+  // обновляем копию «как в таблице» только отправленными полями
+  const rm=Object.assign({},remote[k]||{});for(const f of sent){if(o[f]!=null)rm[f]=o[f];else delete rm[f]}remote[k]=rm;
+  if((editAt[k]||0)===seqSent)delete pend[k]; // если за это время дописали ещё — день уйдёт следующей отправкой
+  persist();status()}
+ catch(e){setSync(navigator.onLine===false?'off':'saving');retrySoon()}})}
 // editSeq: номер последней правки. Ответ таблицы, запрошенный ДО правки, не должен её затирать
 let editSeq=0;const editAt={};
-function applyRemote(days,seq0,pend0){if(seq0===undefined)seq0=editSeq;pend0=pend0||new Set();const keep=k=>editAt[k]>seq0||pend0.has(k)||pending.has(k);const r={};for(const k in days)if(/^\d{4}-\d{2}-\d{2}$/.test(k))r[k]=clean(days[k]);
- for(const k in local)if(keep(k))r[k]=local[k];
- remote=r;for(const k in r)if(!keep(k))local[k]=r[k];persist()}
+function applyRemote(days,seq0,pend0){if(seq0===undefined)seq0=editSeq;pend0=pend0||new Set();
+ const r={};for(const k in days)if(/^\d{4}-\d{2}-\d{2}$/.test(k))r[k]=clean(days[k]);
+ remote=r;
+ // день, который правили после запроса или который ещё отправляется, не трогаем — своя копия свежее
+ for(const k in r)if(!(editAt[k]>seq0||pend0.has(k)||pend[k]))local[k]=r[k];
+ persist()}
 async function sync(){if(!api){setSync('setup');return}if(busy)return;busy=true;
- const seq0=editSeq,pend0=new Set(pending);
- try{applyRemote(await apiList(api),seq0,pend0);connected=true;setSync(pending.size?'load':'ok');pending.forEach(push);render()}catch(e){setSync('off')}finally{busy=false}}
-function saveDay(k,o){editAt[k]=++editSeq;o.u=Date.now();local[k]=o;pending.add(k);persist();render();push(k)}
-function init(){if(!api){show('setup');setSync('setup');return}sync()}
+ const seq0=editSeq,pend0=new Set(pendingKeys());
+ try{applyRemote(await apiList(api),seq0,pend0);connected=true;pendingKeys().forEach(push);status();render()}catch(e){setSync(pendingKeys().length?(navigator.onLine===false?'off':'saving'):'off');if(pendingKeys().length)retrySoon()}finally{busy=false}}
+function saveDay(k,o,fields){editAt[k]=++editSeq;o.u=Date.now();local[k]=o;pend[k]=[...new Set([...(pend[k]||[]),...fields])];persist();render();push(k)}
+function init(){if(!api){show('setup');setSync('setup');return}status();sync()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible')sync()},60000);
 addEventListener('online',sync);
+addEventListener('offline',status);
 
 // Интересное о сердце: каждый день новое, по кругу
 const FACTS=[
@@ -439,8 +460,9 @@ function closeTop(){
  if(!$('#th').hidden){$('#th').hidden=true;return}
  if(view==='list'||view==='doc'||(view==='setup'&&api)){cur=backCur||todayKey();backCur=null;show('today')}
 }
-function back(){if(layers>0)history.back();else closeTop()}
-addEventListener('popstate',()=>{layers=Math.max(0,layers-1);closeTop()});
+let backing=false;
+function back(){if(backing)return;if(layers>0){backing=true;setTimeout(()=>backing=false,800);history.back()}else closeTop()}
+addEventListener('popstate',()=>{backing=false;layers=Math.max(0,layers-1);closeTop()});
 function go(v){if(v==='today'){if(view!=='today'){back();if(layers===0){cur=todayKey()}}else cur=todayKey();render();return}
  if(view==='today')pushLayer();show(v)}
 function thButton(){const b=$('#thTpl').content.firstElementChild.cloneNode(true);b.removeAttribute('id');b.onclick=()=>{$('#th').hidden=false;pushLayer()};return b}
@@ -505,21 +527,21 @@ $('#shf').addEventListener('submit',e=>{
   const n=Number(s);if(n<p.a||n>p.b){showErr('Проверьте цифру «'+p.l.toLowerCase()+'»: похоже на опечатку.');$('#in-'+p.f).focus();return}vals[p.f]=n}
  if(empty===f.inp.filter(p=>!p.opt).length){showErr('Впишите цифры или нажмите «Отмена».');return}
  if(empty){showErr(f.inp.length>1?'Заполните оба окошка.':'Впишите цифру.');return}
- const o=Object.assign({},dayData(cur));
+ const o=Object.assign({},dayData(cur));const fields=f.k==='slp'?['slp']:f.inp.map(p=>p.f);
  if(f.k==='slp'){o.slp=vals.sH*60+vals.sM}
  else if(f.k==='night'&&vals.nMin>vals.nMax){o.nMin=vals.nMax;o.nMax=vals.nMin}
  else if((f.k==='am'||f.k==='pm')&&vals[f.inp[1].f]>=vals[f.inp[0].f]){showErr('Верхнее давление обычно больше нижнего. Проверьте, не перепутаны ли окошки.');return}
  else Object.assign(o,vals);
- saveDay(cur,o);back();toast('Записано ✓');
+ curF=null;saveDay(cur,o,fields);back();toast('Записано ✓');
 });
 $('#ins').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const all=[...$('#ins').querySelectorAll('input')],i=all.indexOf(e.target);if(i<all.length-1){e.preventDefault();all[i+1].focus()}}});
 $('#cancel').onclick=back;
 let clearArm=false;
 $('#clear').onclick=()=>{
  if(!clearArm){clearArm=true;$('#clear').textContent='Точно стереть?';setTimeout(()=>{clearArm=false;$('#clear').textContent='Стереть'},3000);return}
- clearArm=false;$('#clear').textContent='Стереть';
+ clearArm=false;$('#clear').textContent='Стереть';if(!curF)return;
  const o=Object.assign({},dayData(cur));const fs=curF.k==='slp'?['slp']:curF.inp.map(p=>p.f);fs.forEach(x=>delete o[x]);
- saveDay(cur,o);back();toast('Стёрто');
+ curF=null;saveDay(cur,o,fs);back();toast('Стёрто');
 };
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1600)}
 
@@ -604,7 +626,7 @@ $('#apiBack').onclick=back;
 $('#apiSave').onclick=async()=>{const u=$('#apiIn').value.trim(),err=$('#setErr');err.hidden=true;
  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){err.textContent='Адрес должен начинаться с https://script.google.com';err.hidden=false;return}
  $('#apiSave').textContent='Проверяю…';$('#apiSave').disabled=true;
- try{const days=await apiList(u);api=u;ls.set('hd_api',u);applyRemote(days);connected=true;setSync('ok');pending.forEach(push);cur=todayKey();show('today');toast('Подключено ✓')}
+ try{const days=await apiList(u);api=u;ls.set('hd_api',u);applyRemote(days);connected=true;pendingKeys().forEach(push);status();cur=todayKey();show('today');toast('Подключено ✓')}
  catch(e){err.textContent='Не получилось подключиться. Проверьте адрес и что доступ открыт для «Все».';err.hidden=false}
  finally{$('#apiSave').textContent='Подключить';$('#apiSave').disabled=false}};
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

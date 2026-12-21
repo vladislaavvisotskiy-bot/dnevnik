@@ -50,24 +50,28 @@ function doGet() {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  if (!lock.tryLock(20000)) return json_({ ok: false, busy: true }); // приложение само повторит
   try {
     const b = JSON.parse(e.postData.contents);
     if (b.action !== 'save' || !DATE_RE.test(b.date)) return json_({ ok: false });
+    const num = f => { const x = b.day && b.day[f]; return typeof x === 'number' && isFinite(x) ? x : ''; };
     const sh = sheet_();
-    const row = ["'" + b.date].concat(KEYS.map(f => {
-      const x = b.day && b.day[f];
-      return typeof x === 'number' && isFinite(x) ? x : '';
-    }), [new Date()]);
-    const dates = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+    const v = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), COLS.length).getValues();
     const found = [];
-    for (let i = 1; i < dates.length; i++) if (key_(dates[i][0]) === b.date) found.push(i + 1);
+    for (let i = 1; i < v.length; i++) if (key_(v[i][0]) === b.date) found.push(i + 1);
+    // берём самую свежую строку этой даты как основу
+    let base = null, bestT = -1;
+    for (const r of found) { const row = v[r - 1], t = row[COLS.length - 1] instanceof Date ? row[COLS.length - 1].getTime() : 0; if (t >= bestT) { bestT = t; base = row; } }
+    const fields = Array.isArray(b.fields) ? b.fields.filter(f => KEYS.indexOf(f) >= 0) : KEYS; // меняем только присланные поля
+    const vals = KEYS.map((f, j) => fields.indexOf(f) >= 0 ? num(f) : (base ? base[j + 1] : ''));
+    const row = ["'" + b.date].concat(vals, [new Date()]);
     if (!found.length) sh.appendRow(row);
     else {
       sh.getRange(found[0], 1, 1, row.length).setValues([row]);
       for (let j = found.length - 1; j > 0; j--) sh.deleteRow(found[j]); // убираем старые повторы
     }
     if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).sort(1);
+    SpreadsheetApp.flush();
     return json_({ ok: true });
   } finally {
     lock.releaseLock();
