@@ -137,6 +137,7 @@ tbody tr.fut{cursor:default}tbody tr.fut td.dc{color:var(--soft);font-weight:500
 .info .now{font-weight:600}
 .info .fine{color:var(--soft);font-size:16px;margin:0}
 .urlin{height:60px!important;font:500 16px "Golos Text",system-ui,sans-serif!important;text-align:left!important;padding:0 14px}
+.ver{text-align:center;color:var(--soft);font-size:13px;margin:0 0 8px}
 .setlink{display:block;margin:22px auto 6px;border:0;background:none;color:var(--soft);font-size:15px;text-decoration:underline;padding:10px}
 .fact{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -198,6 +199,7 @@ td.w{background:light-dark(#fff6e3,#2e2617)}td.b{background:light-dark(#fdecea,#
     <div class="bar"><button class="nav l" type="button" aria-label="Листать влево">‹</button><div class="track"><i></i></div><button class="nav r" type="button" aria-label="Листать вправо">›</button></div><div class="tw"><div class="scroll"><table id="t2"></table></div><span class="fade r"></span></div>
     <button id="copy" class="btn ghost copy">Скопировать, чтобы отправить</button>
     <button id="toSetup" class="setlink" type="button">Настройки подключения</button>
+    <p class="ver">Версия 2026-12-21.2</p>
   </section>
 </div>
 
@@ -629,6 +631,13 @@ $('#apiSave').onclick=async()=>{const u=$('#apiIn').value.trim(),err=$('#setErr'
  try{const days=await apiList(u);api=u;ls.set('hd_api',u);applyRemote(days);connected=true;pendingKeys().forEach(push);status();cur=todayKey();show('today');toast('Подключено ✓')}
  catch(e){err.textContent='Не получилось подключиться. Проверьте адрес и что доступ открыт для «Все».';err.hidden=false}
  finally{$('#apiSave').textContent='Подключить';$('#apiSave').disabled=false}};
+// Автообновление: при каждом открытии проверяем, нет ли новой версии, и тихо перезагружаемся
+const APP_VERSION='2026-12-21.2';
+async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();
+ if(j&&j.v&&j.v!==APP_VERSION&&$('#sheet').hidden&&$('#ex').hidden){const key='hd_upd_'+j.v;if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');location.reload()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},300000);
+setTimeout(checkUpdate,1500);
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 const TC={light:'#f7f9fc',dark:'#0f1522'};
 function setTheme(t){if(!TC[t])t='light';document.documentElement.dataset.theme=t;ls.set('hd_theme',t);$('#tc').setAttribute('content',TC[t]);
